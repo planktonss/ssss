@@ -179,9 +179,6 @@ let priceList = [
     { id: 131, nama: "ETCHING NH3 (BIRU KOTAK)", kategori: "TINTA/ETCHING", harga: 35000, keterangan: "Harga satuan" },
 ];
 
-// Lanjutkan dengan kode fungsi JavaScript lainnya...
-// pastikan Anda tidak menghapus fungsi: loadData, renderTable, searchTable, saveData, dan fungsi-fungsi modal/edit/delete.
-
 // --- 2. Fungsi Memuat Data dari Local Storage atau Dummy ---
 function loadData() {
     const storedData = localStorage.getItem('priceList');
@@ -191,7 +188,7 @@ function loadData() {
     renderTable();
 }
 
-// --- 3. Fungsi Render Tabel (DIUPDATE) ---
+// --- 3. Fungsi Render Tabel (DIUPDATE: Menambah Summary Info) ---
 function renderTable() {
     const tableBody = document.getElementById('tableBody');
     tableBody.innerHTML = ''; // Kosongkan tabel
@@ -209,7 +206,7 @@ function renderTable() {
             minimumFractionDigits: 0
         }).format(item.harga);
 
-        // Sel Keterangan (BARU)
+        // Sel Keterangan
         row.insertCell().textContent = item.keterangan || '-';
         
         // Sel Aksi (Tombol Edit dan Delete)
@@ -218,39 +215,48 @@ function renderTable() {
 
         // Tombol Edit
         const editBtn = document.createElement('button');
-        editBtn.textContent = 'Edit';
+        editBtn.innerHTML = '<i class="material-icons" style="font-size: 16px;">edit</i>';
         editBtn.className = 'edit-btn';
-        editBtn.onclick = () => openModal(item.id);
+        editBtn.title = 'Edit Item';
+        editBtn.onclick = () => openEditModal(item.id);
         
         // Tombol Delete
         const deleteBtn = document.createElement('button');
-        deleteBtn.textContent = 'Hapus';
+        deleteBtn.innerHTML = '<i class="material-icons" style="font-size: 16px;">delete</i>';
         deleteBtn.className = 'delete-btn';
+        deleteBtn.title = 'Hapus Item';
         deleteBtn.onclick = () => deleteItem(item.id);
 
         actionCell.appendChild(editBtn);
         actionCell.appendChild(deleteBtn);
     });
+
+    // Update Summary Info
+    const summaryInfo = document.querySelector('.summary-info');
+    if (summaryInfo) {
+        summaryInfo.textContent = `Total Item: ${priceList.length}`;
+    }
 }
 
-// --- 4. Fungsi Tambah Data (DIUPDATE) ---
+// --- 4. Fungsi Tambah Data (DIUPDATE: Panggil closeModal) ---
 document.getElementById('addItemForm').addEventListener('submit', function(e) {
     e.preventDefault();
     
     const nama = document.getElementById('nama').value;
     const kategori = document.getElementById('kategori').value;
     const harga = parseInt(document.getElementById('harga').value);
-    const keterangan = document.getElementById('keterangan').value; // INPUT BARU
+    const keterangan = document.getElementById('keterangan').value;
 
     // Dapatkan ID tertinggi saat ini + 1 untuk ID unik baru
-    const newId = priceList.length > 0 ? Math.max(...priceList.map(item => item.id)) + 1 : 1;
+    const maxId = priceList.length > 0 ? Math.max(...priceList.map(item => item.id)) : 0;
+    const newId = maxId + 1;
 
     const newItem = {
         id: newId,
         nama: nama.toUpperCase(),
         kategori: kategori,
         harga: harga,
-        keterangan: keterangan // SIMPAN KETERANGAN
+        keterangan: keterangan
     };
 
     priceList.push(newItem);
@@ -258,6 +264,7 @@ document.getElementById('addItemForm').addEventListener('submit', function(e) {
     renderTable();
 
     this.reset();
+    closeModal('addModal'); // Tutup modal setelah tambah data
 });
 
 // --- 5. Fungsi Hapus Data ---
@@ -269,10 +276,15 @@ function deleteItem(id) {
     }
 }
 
-// --- 6. Fungsi Modal dan Edit Data (BARU) ---
+// --- 6. Fungsi Modal dan Edit Data (DIUPDATE: 2 Modal) ---
 
-// Buka Modal dan Isi Data
-function openModal(id) {
+// Buka Modal Tambah
+function openAddModal() {
+    document.getElementById('addModal').style.display = 'block';
+}
+
+// Buka Modal Edit dan Isi Data
+function openEditModal(id) {
     const item = priceList.find(i => i.id === id);
     if (!item) return;
 
@@ -285,9 +297,9 @@ function openModal(id) {
     document.getElementById('editModal').style.display = 'block';
 }
 
-// Tutup Modal
-function closeModal() {
-    document.getElementById('editModal').style.display = 'none';
+// Tutup Modal (Umum untuk kedua modal)
+function closeModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
 }
 
 // Simpan Perubahan Edit
@@ -310,15 +322,20 @@ document.getElementById('editItemForm').addEventListener('submit', function(e) {
 
         saveData();
         renderTable();
-        closeModal();
+        closeModal('editModal');
     }
 });
 
 // Tutup modal jika user klik di luar modal
 window.onclick = function(event) {
-    const modal = document.getElementById('editModal');
-    if (event.target == modal) {
-        closeModal();
+    const editModal = document.getElementById('editModal');
+    const addModal = document.getElementById('addModal');
+    
+    if (event.target == editModal) {
+        closeModal('editModal');
+    }
+    if (event.target == addModal) {
+        closeModal('addModal');
     }
 }
 
@@ -328,11 +345,14 @@ function searchTable() {
     const filter = input.value.toUpperCase();
     const tableBody = document.getElementById('tableBody');
     const rows = tableBody.getElementsByTagName('tr');
+    
+    let visibleCount = 0;
 
     for (let i = 0; i < rows.length; i++) {
         // Cek Nama Item (indeks 0) dan Kategori (indeks 1)
         const nameCell = rows[i].getElementsByTagName('td')[0];
         const categoryCell = rows[i].getElementsByTagName('td')[1];
+        
         if (nameCell || categoryCell) {
             const nameValue = nameCell.textContent || nameCell.innerText;
             const categoryValue = categoryCell.textContent || categoryCell.innerText;
@@ -340,10 +360,17 @@ function searchTable() {
             // Mencari di Nama Item ATAU Kategori
             if (nameValue.toUpperCase().indexOf(filter) > -1 || categoryValue.toUpperCase().indexOf(filter) > -1) {
                 rows[i].style.display = ""; 
+                visibleCount++;
             } else {
                 rows[i].style.display = "none"; 
             }
         }       
+    }
+    
+    // Update Summary Info dengan jumlah item yang terlihat
+    const summaryInfo = document.querySelector('.summary-info');
+    if (summaryInfo) {
+        summaryInfo.textContent = `Ditemukan: ${visibleCount} dari ${priceList.length} Item`;
     }
 }
 
@@ -354,4 +381,3 @@ function saveData() {
 
 // --- 9. Jalankan Saat Halaman Dimuat ---
 window.onload = loadData;
-
